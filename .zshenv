@@ -17,8 +17,9 @@ export CONFIG_DIR="$HOME/.config"
 export CONFIG_LOCAL_DIR="$HOME/.config-local"
 export LUA_PATH=";;$CONFIG_DIR/nvim/lua/?.lua;$CONFIG_LOCAL_DIR/nvim/lua/?.lua"
 export MISE_DATA_DIR="$HOME/.local/share/mise"
-export WN_SETTINGS_USER="$HOME/.config/wn/settings.json"
-export WN_SETTINGS_USER_LOCAL="$HOME/.config-local/wn/settings.json"
+export WN_SETTINGS_USER="$CONFIG_DIR/wn/settings.json"
+export WN_SETTINGS_USER_LOCAL="$CONFIG_LOCAL_DIR/wn/settings.json"
+export WN_CONFIG_DIR="$CONFIG_LOCAL_DIR/wn"
 
 # local environment-specific config
 test -f "$CONFIG_LOCAL_DIR/zsh/zshenv-before.zsh" && source "$CONFIG_LOCAL_DIR/zsh/zshenv-before.zsh"
