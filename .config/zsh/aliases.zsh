@@ -7,6 +7,8 @@ alias \/exit=exit
 alias -- -='cd ..'
 
 alias gitdotfile='git --git-dir=$HOME/.config/meta/repo/ --work-tree=$HOME'
+# Machine-local dotfiles. Create the repo with init-gitdotfile-local.
+alias gitlocaldotfile='git --git-dir=$HOME/.config-local/meta/repo/ --work-tree=$HOME'
 
 # cd to pwd - handy when pwd is log or test dir that is reset by clean/rebuild or deployment
 alias cdpwd='cd "$(pwd)"; pwd'
