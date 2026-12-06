@@ -7,9 +7,9 @@
 #   alias     gitdotfile                     gitlocaldotfile
 #
 # Usage:
-#   init-gitdotfile-local
-#   init-gitdotfile-local --remote <url>
-#   init-gitdotfile-local --github <owner/name>
+#   init-gitlocaldotfile
+#   init-gitlocaldotfile --remote <url>
+#   init-gitlocaldotfile --github <owner/name>
 #
 # --github creates a private GitHub repository with gh when it does not
 # already exist, then points origin at https://github.com/<owner/name>.git.
@@ -21,7 +21,7 @@ REPO="${HOME}/.config-local/meta/repo"
 
 usage() {
   cat <<'EOF'
-Usage: init-gitdotfile-local [--remote <url> | --github <owner/name>]
+Usage: init-gitlocaldotfile [--remote <url> | --github <owner/name>]
 
 Create ~/.config-local/meta/repo as a bare git repository whose work tree is
 $HOME, matching gitdotfile. Sets status.showUntrackedFiles to no so status
@@ -48,7 +48,7 @@ ensure_exclude() {
   while IFS= read -r line; do
     grep -qxF -- "$line" "$exclude" || printf '%s\n' "$line" >> "$exclude"
   done <<'EOF'
-# Added by init-gitdotfile-local. The bare repo lives inside the work tree.
+# Added by init-gitlocaldotfile. The bare repo lives inside the work tree.
 .config-local/meta/
 .DS_Store
 EOF
@@ -64,7 +64,7 @@ set_origin() {
   elif [[ "$existing" == "$url" ]]; then
     echo "origin already set to $url"
   else
-    echo "init-gitdotfile-local: origin is already $existing" >&2
+    echo "init-gitlocaldotfile: origin is already $existing" >&2
     echo "Change it with: gitlocaldotfile remote set-url origin $url" >&2
     exit 1
   fi
@@ -81,7 +81,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --remote)
       if [[ $# -lt 2 || -z "$2" ]]; then
-        echo "init-gitdotfile-local: --remote requires a URL" >&2
+        echo "init-gitlocaldotfile: --remote requires a URL" >&2
         exit 1
       fi
       REMOTE_URL="$2"
@@ -89,14 +89,14 @@ while [[ $# -gt 0 ]]; do
       ;;
     --github)
       if [[ $# -lt 2 || -z "$2" ]]; then
-        echo "init-gitdotfile-local: --github requires owner/name" >&2
+        echo "init-gitlocaldotfile: --github requires owner/name" >&2
         exit 1
       fi
       GITHUB="$2"
       shift 2
       ;;
     *)
-      echo "init-gitdotfile-local: unknown argument: $1" >&2
+      echo "init-gitlocaldotfile: unknown argument: $1" >&2
       usage >&2
       exit 1
       ;;
@@ -104,14 +104,14 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -n "$REMOTE_URL" && -n "$GITHUB" ]]; then
-  echo "init-gitdotfile-local: pass only one of --remote or --github" >&2
+  echo "init-gitlocaldotfile: pass only one of --remote or --github" >&2
   exit 1
 fi
 
 if [[ -e "$REPO" ]]; then
   bare="$(git --git-dir="$REPO" rev-parse --is-bare-repository 2>/dev/null || true)"
   if [[ "$bare" != "true" ]]; then
-    echo "init-gitdotfile-local: $REPO exists but is not a bare git repository" >&2
+    echo "init-gitlocaldotfile: $REPO exists but is not a bare git repository" >&2
     exit 1
   fi
   echo "Local dotfile repo already exists at $REPO"
@@ -121,15 +121,17 @@ else
 fi
 
 git_local config --local status.showUntrackedFiles no
+# A new repo has no upstream. This makes `gitlocaldotfile push` set it.
+git_local config --local push.autoSetupRemote true
 ensure_exclude
 
 if [[ -n "$GITHUB" ]]; then
   if [[ ! "$GITHUB" =~ ^[^/[:space:]]+/[^/[:space:]]+$ ]]; then
-    echo "init-gitdotfile-local: --github expects owner/name, got: $GITHUB" >&2
+    echo "init-gitlocaldotfile: --github expects owner/name, got: $GITHUB" >&2
     exit 1
   fi
   if ! command -v gh >/dev/null 2>&1; then
-    echo "init-gitdotfile-local: gh is required for --github" >&2
+    echo "init-gitlocaldotfile: gh is required for --github" >&2
     exit 1
   fi
   if gh repo view "$GITHUB" >/dev/null 2>&1; then
@@ -153,6 +155,6 @@ Track files explicitly — the work tree is \$HOME:
   gitlocaldotfile status
   gitlocaldotfile add .config-local/zsh/aliases.zsh
   gitlocaldotfile commit
-  gitlocaldotfile push -u origin main
+  gitlocaldotfile push
 
 EOF
