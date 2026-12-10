@@ -16,12 +16,14 @@ setup() {
 }
 
 # run_tty <input> : runs claude-config-sync on a pty, feeding <input> to it.
-# stdin is held open briefly: script(1) sends ^D on stdin EOF, which races the input.
+# stdin is held open until script(1) exits: it sends ^D on stdin EOF, which would race
+# the input. Process substitution (not a pipe) so nothing waits on the trailing sleep.
 run_tty() {
+  local feed="printf '$1'; sleep 30"
   if script -q /dev/null true 2>/dev/null; then
-    run bash -c "{ printf '$1'; sleep 1; } | script -q /dev/null '$BIN_DIR/claude-config-sync'"
+    run bash -c "script -q /dev/null '$BIN_DIR/claude-config-sync' < <($feed 2>/dev/null 3>&-)"
   else
-    run bash -c "{ printf '$1'; sleep 1; } | script -qec '$BIN_DIR/claude-config-sync' /dev/null"
+    run bash -c "script -qec '$BIN_DIR/claude-config-sync' /dev/null < <($feed 2>/dev/null 3>&-)"
   fi
 }
 
