@@ -9,6 +9,15 @@
 #   merge_json_partial src_global src_local dest label              — key-scoped JSON merge + patch
 #   merge_dir          src_global src_local dest label [pattern...] — recursive dir merge + drift detect
 #   merge_md           src_global src_local dest label              — Markdown concat + drift detect
+#
+# Drift prompts only happen when stdin and stdout are both TTYs. When invoked from a
+# script (e.g. `claude -p` in an installer, or with output captured), drifted files
+# are kept as-is without prompting; first-time installs of missing files still happen.
+
+# _drift_interactive: true when a human can see and answer the drift prompt.
+_drift_interactive() {
+  [[ -t 0 && -t 1 ]]
+}
 
 # jq: deep-merge two JSON values. Objects recurse; arrays concatenate (global then local);
 # local wins for scalars and when types disagree (matches prior $a * $b intent).
@@ -63,6 +72,7 @@ merge_json() {
   if [[ -f "$dest" ]]; then
     jq -S --argjson ignore "$ignore" 'delpaths($ignore | map([.]))' "$dest" > "$dest_fmt"
     if ! diff -q "$merged" "$dest_fmt" > /dev/null 2>&1; then
+      _drift_interactive || return 0
       echo "⚠️  $label has drifted from merged config:"
       diff --color=always "$merged" "$dest_fmt" || true
       echo
@@ -109,6 +119,7 @@ merge_json_partial() {
     jq -S --argjson m "$(cat "$merged")" \
       'with_entries(select(.key as $k | $m | has($k)))' "$dest" > "$dest_subset"
     if ! diff -q "$merged" "$dest_subset" > /dev/null 2>&1; then
+      _drift_interactive || return 0
       echo "⚠️  $label (managed keys) has drifted from merged config:"
       diff --color=always "$merged" "$dest_subset" || true
       echo
@@ -155,10 +166,10 @@ merge_dir() {
   [[ -d "$src_global" || -d "$src_local" ]] || return 0
 
   if [[ -d "$src_global" ]]; then
-    cp -rp "$src_global/." "$merged/"
+    cp -Rp "$src_global/." "$merged/"
   fi
   if [[ -d "$src_local" ]]; then
-    cp -rp "$src_local/." "$merged/"
+    cp -Rp "$src_local/." "$merged/"
   fi
 
   mkdir -p "$dest"
@@ -173,6 +184,7 @@ merge_dir() {
     return 0
   fi
 
+  _drift_interactive || return 0
   echo "⚠️  $label/ has drifted from merged config:"
   diff -qr "${diff_opts[@]+"${diff_opts[@]}"}" "$merged" "$dest" || true
   echo
@@ -202,6 +214,7 @@ merge_md() {
 
   if [[ -f "$dest" ]]; then
     if ! diff -q "$merged" "$dest" > /dev/null 2>&1; then
+      _drift_interactive || return 0
       echo "⚠️  $label has drifted from merged config:"
       diff --color=always "$merged" "$dest" || true
       echo

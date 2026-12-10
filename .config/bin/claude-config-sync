@@ -1,6 +1,7 @@
 #!/bin/bash
 # Merge ~/.config/claude + ~/.config-local/claude into ~/.claude with drift prompts.
 # Does not launch Claude — use for manual sync or from the claude wrapper.
+# Drift prompts are skipped (drift kept) when not run on a TTY, e.g. from scripts.
 set -euo pipefail
 
 GLOBAL="$HOME/.config/claude"
