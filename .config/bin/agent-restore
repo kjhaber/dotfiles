@@ -84,7 +84,7 @@ open_pane() {
     fi
   else
     target="=$sess:$idx"
-    if agent_tmux list-windows -t "=$sess" -F '#{window_index}' | grep -qx "$idx"; then
+    if grep -qx "$idx" < <(agent_tmux list-windows -t "=$sess" -F '#{window_index}'); then
       target="=$sess:" # index taken: append instead
     fi
     out=$(agent_tmux new-window -d -t "$target" -c "$dir" \
