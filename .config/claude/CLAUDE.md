@@ -6,6 +6,20 @@ Certain extra commands and flags can unnecessarily trigger tool permission promp
 * Exit codes: Do not append `; echo "exit: $?"` or similar to commands - tool calls should already report exit codes.
 * Raw Python snippets vs. CLI commands: Prefer CLI utilities such as `jq`, `grep`, `sed`, and `awk` (which are safer to allowlist) over raw Python (which are not as safe to allowlist)
 
+## Using worktrees
+In general, use a worktree instead of the main project directory whenever creating a new git branch to work on a change.  This isn't required when making a trivial change to the main branch that's not big enough to warrant a branch.  That said, we use subagents and parallel coding agent sessions often enough that worktrees are a sensible default.
+
+
+## Updating coding agent configurations
+My dotfiles are maintained in two directories:
+* ~/.config contains configurations that are shared across all of my machines (work and home).  Configs in this directory are published to a public Github directory, https://github.com/kjhaber/dotfiles, using a bare repository to allow management of files directly in my home directory.
+* ~/.config-local contains configurations that are local to the machine.  The main use case is to keep home and work configurations separate.  For some of my machines I keep ~/.config-local in a Github repository as well, but not necessarily all of them.
+
+When I launch coding agents like claude code, I usually have a launcher script that merges configs from ~/.config and ~/.config-local into the coding agent's regular operating directory.  For example, `~/.config/bin/claude-config-sync` merges configs from ~/.config/claude and ~/.config-local/claude into ~/.claude, and I use `~/.config/bin/claude` to run claude-config-sync before launching the regular claude installed via Homebrew.
+
+When updating coding agent-specific configurations, please default to also updating the skill in ~/.config-local.  For example, when adding a new skill to Claude Code at ~/.claude/skills, please default to also updating the skill in ~/.config-local/claude/skills.  Also verify with the coding agent's launcher that the configurations will sync (e.g. test that ~/.config/bin/claude-config-sync does not report config drift).
+
+
 ## Prefer Red/Green Test-Driven Development when making code changes
 Code projects should have some kind of "compile, lint, and run all tests" command, e.g. "make all" or "npm test all".  If one isn't clear from the project's prompt setup or README, please ask.  Prefer the command from project prompts such as CLAUDE.md rather than README.
 
@@ -31,7 +45,7 @@ Whenever possible, use a red/green test-driven development approach when impleme
 6. Run the tests and confirm they all pass.  In theory this will mean the change really fulfills the request.
 7. Once done, make sure any relevant documentation like README or help text is updated to account for the change.
 
-## Exception for operational impact mitigation
+### Exception for operational impact mitigation
 Our overall goal is to serve user, customer, and business needs.  TDD and other processes help us produce high quality solutions, but we do not follow them for their own sake.
 
 In an operational outage situation, restoring functionality quickly to mitigate business/customer impact takes priority over TDD.  Naturally we do not want to panic or make matters worse, but if an important service is offline, we should not be conservative about changes that might take the service offline!
