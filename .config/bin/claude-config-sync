@@ -1,8 +1,28 @@
 #!/bin/bash
-# Merge ~/.config/claude + ~/.config-local/claude into ~/.claude with drift prompts.
-# Does not launch Claude — use for manual sync or from the claude wrapper.
-# Drift prompts are skipped (drift kept) when not run on a TTY, e.g. from scripts.
+# Merge ~/.config/claude + ~/.config-local/claude into ~/.claude.
+# usage: claude-config-sync [--check | --apply]
+#   (no flag)  Sync. Source changes apply when ~/.claude is unchanged since the last sync.
+#              Drift (edits made in ~/.claude) prompts on a TTY and is kept otherwise.
+#   --check    Report pending source changes, drift, and unsynced entries; change nothing.
+#              Exit 1 if anything differs. For coding agents and scripts.
+#   --apply    Apply pending source changes without prompting; leave drift as-is.
+#              Exit 1 if drift remains.
+# The drift prompt's [c] option opens Claude with the claude-config-capture skill to copy
+# drift into the dotfiles, then syncs again. Does not launch Claude otherwise.
 set -euo pipefail
+
+usage() { sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//'; }
+
+MERGE_MODE=sync
+MERGE_OFFER_CAPTURE=1
+case "${1:-}" in
+  "") ;;
+  --check) MERGE_MODE=check MERGE_OFFER_CAPTURE=0 ;;
+  --apply) MERGE_MODE=apply MERGE_OFFER_CAPTURE=0 ;;
+  -h | --help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+if (($# > 1)); then usage >&2; exit 2; fi
 
 GLOBAL="$HOME/.config/claude"
 LOCAL="$HOME/.config-local/claude"
@@ -35,3 +55,33 @@ for dir in commands agents skills scripts; do
     fi
   fi
 done
+
+if [[ "$MERGE_MODE" == check ]]; then
+  # Top-level entries this script neither manages nor treats as Claude Code runtime state.
+  # They survive syncs but aren't in the dotfiles.
+  managed=" CLAUDE.md settings.json keybindings.json commands agents skills scripts "
+  runtime=" backups cache debug downloads file-history history.jsonl ide memory paste-cache plans plugins projects session-env sessions shell-snapshots state statsig stats-cache.json telemetry todos .DS_Store .credentials.json .last-cleanup "
+  unsynced=()
+  for path in "$DEST"/* "$DEST"/.[!.]*; do
+    [[ -e "$path" ]] || continue
+    name=$(basename "$path")
+    [[ "$managed$runtime" == *" $name "* ]] && continue
+    unsynced+=("$name")
+  done
+  if ((${#unsynced[@]})); then
+    echo "Not synced by claude-config-sync (in ~/.claude only):"
+    printf '  %s\n' "${unsynced[@]}"
+    MERGE_DIFFERS=1
+  fi
+  ((MERGE_DIFFERS)) || echo "No drift: ~/.claude matches the merged config."
+  exit "$MERGE_DIFFERS"
+fi
+
+if ((MERGE_CAPTURE)); then
+  # Run Claude itself, not the ~/.config/bin/claude wrapper, which would sync (and prompt) first.
+  "${CLAUDE_BIN:-$(brew --prefix)/bin/claude}" "/claude-config-capture" || true
+  rm -rf "$TMP"
+  exec "$0" "$@"
+fi
+
+exit "$MERGE_DIFFERS"

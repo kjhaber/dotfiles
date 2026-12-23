@@ -17,7 +17,10 @@ My dotfiles are maintained in two directories:
 
 When I launch coding agents like claude code, I usually have a launcher script that merges configs from ~/.config and ~/.config-local into the coding agent's regular operating directory.  For example, `~/.config/bin/claude-config-sync` merges configs from ~/.config/claude and ~/.config-local/claude into ~/.claude, and I use `~/.config/bin/claude` to run claude-config-sync before launching the regular claude installed via Homebrew.
 
-When updating coding agent-specific configurations, please default to also updating the skill in ~/.config-local.  For example, when adding a new skill to Claude Code at ~/.claude/skills, please default to also updating the skill in ~/.config-local/claude/skills.  Also verify with the coding agent's launcher that the configurations will sync (e.g. test that ~/.config/bin/claude-config-sync does not report config drift).
+When updating coding agent-specific configurations, edit the source directories, not the agent's operating directory.  For Claude Code that means ~/.config-local/claude by default, or ~/.config/claude when the change belongs on every machine (it's a public repo, so keep machine paths, employer names, and internal URLs out).  Never write skills, commands, settings, or CLAUDE.md directly into ~/.claude: the next launch treats that as drift.
+* After editing, run `~/.config/bin/claude-config-sync --apply`.  It installs source changes without prompting, but leaves alone anything edited directly in ~/.claude, and exits 1 if any of that drift remains.
+* Verify with `~/.config/bin/claude-config-sync --check`, which writes nothing and exits 0 when ~/.claude matches the merged config.  Plain `claude-config-sync` is for interactive launches: when not on a TTY it skips drift prompts silently.
+* If `--check` shows drift (changes in ~/.claude that aren't in the sources, from an installer, a plugin, or Claude Code itself), use the claude-config-capture skill.
 
 
 ## Prefer Red/Green Test-Driven Development when making code changes

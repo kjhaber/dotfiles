@@ -11,10 +11,10 @@ Captures default to `~/.config-local/claude`. Use `~/.config/claude` only when t
 
 ## Steps
 
-1. **Report.** Run `drift-report.sh` from this skill's directory. Exit 0 means there is no drift, so stop. In the output, `+` lines and `Only in ~/.claude` entries are **candidates** for capture. `-` lines and `Only in merged` entries are source changes not synced yet; `claude-config-sync` handles those, so skip them.
+1. **Report.** Run `~/.config/bin/claude-config-sync --check`. It writes nothing. Exit 0 means there is no drift, so stop. Sections that say **pending source changes** are source edits that haven't been synced yet; they aren't drift, so skip them. In the sections that say **drifted**, `+` lines and `Only in ~/.claude` entries are **candidates** for capture. `-` lines and `Only in merged` entries are source content that `~/.claude` lacks. Usually those are just unsynced, but if a `-` line looks like something an installer deliberately removed, raise it under **Flag**. The **Not synced** list holds top-level entries the sync doesn't manage (see below).
 2. **Plan.** Open each candidate file and build a table with one row per candidate: what it is, where it probably came from, destination (`config-local`, `config`, or `drop`), and the capture method from the reference below. Mark anything that matches **Flag** below. Show the table and get the user's decision on every row.
 3. **Capture** each approved row using the method from the reference.
-4. **Verify.** Run `drift-report.sh` again. You're done when every remaining line is either a row the user chose to drop or a flagged item the user chose to leave.
+4. **Verify.** Run `~/.config/bin/claude-config-sync --apply`, then `--check` again. `--apply` installs pending source changes but never overwrites drift. You're done when every remaining line is either a row the user chose to drop or a flagged item the user chose to leave. Rows marked `drop` stay as drift until the user picks `[o] Overwrite` at the next interactive `claude-config-sync`.
 5. **Hand off.** Show `git --git-dir=$HOME/.config-local/meta/repo/ --work-tree=$HOME status --short` (plus the equivalent with `~/.config/meta/repo/` if you captured anything there). Commit only when the user asks.
 
 ## Capture methods by file
