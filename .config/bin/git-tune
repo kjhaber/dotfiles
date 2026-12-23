@@ -1,0 +1,106 @@
+#!/bin/bash
+# git-tune: hide files from git locally, without editing .gitignore.
+#
+#   git tune out <path>...   stop showing changes to <path>
+#   git tune in <path>...    undo "out"
+#   git tune list            show what is tuned out
+#
+# Tracked files get the index's assume-unchanged bit (git update-index
+# --assume-unchanged); untracked files and directories get an anchored entry
+# in the repo's .git/info/exclude, which git never commits. Paths are
+# relative to the current directory. Aliases tuneout/tunein/tunelist in
+# ~/.gitconfig call this as "git tune ...".
+set -euo pipefail
+
+usage() {
+  echo "usage: git tune out|in <path>... | git tune list" >&2
+  exit 2
+}
+
+top="$(git rev-parse --show-toplevel)"
+exclude="$(git rev-parse --path-format=absolute --git-path info/exclude)"
+
+is_tracked_file() {
+  [ -n "$(git ls-files -- "$1")" ] && [ ! -d "$1" ]
+}
+
+# Print the exclude pattern for $1: its path from the repo root, anchored
+# with a leading slash, with a trailing slash for directories.
+exclude_pattern() {
+  local dir base abs
+  dir="$(dirname "$1")"
+  base="$(basename "$1")"
+  abs="$(cd "$dir" && pwd -P)/$base"
+  [ "$base" = . ] && abs="$(cd "$1" && pwd -P)"
+  if [ "$abs" = "$top" ] || [ "${abs#"$top"/}" = "$abs" ]; then
+    echo "git-tune: $1 is not inside the repository" >&2
+    return 1
+  fi
+  local pattern="/${abs#"$top"/}"
+  [ -d "$1" ] && pattern="$pattern/"
+  printf '%s\n' "$pattern"
+}
+
+remove_exclude_line() {
+  [ -f "$exclude" ] || return 0
+  local tmp
+  tmp="$(mktemp "$exclude.XXXXXX")"
+  grep -vxF -- "$1" "$exclude" > "$tmp" || true
+  mv "$tmp" "$exclude"
+}
+
+tune_out() {
+  local f pattern
+  for f in "$@"; do
+    if is_tracked_file "$f"; then
+      git update-index --assume-unchanged -- "$f"
+    elif [ -e "$f" ]; then
+      pattern="$(exclude_pattern "$f")"
+      mkdir -p "$(dirname "$exclude")"
+      if ! grep -qxF -- "$pattern" "$exclude" 2>/dev/null; then
+        printf '%s\n' "$pattern" >> "$exclude"
+      fi
+    else
+      echo "git-tune: $f: no such file" >&2
+      return 1
+    fi
+  done
+}
+
+tune_in() {
+  local f
+  for f in "$@"; do
+    if is_tracked_file "$f"; then
+      git update-index --no-assume-unchanged -- "$f"
+    fi
+    # The path may be gone from disk, so build the pattern from its parent.
+    if [ -e "$f" ] || [ -d "$(dirname "$f")" ]; then
+      local pattern
+      pattern="$(exclude_pattern "$f")"
+      remove_exclude_line "$pattern"
+      remove_exclude_line "${pattern%/}"
+    fi
+  done
+}
+
+tune_list() {
+  local tracked
+  tracked="$(git -C "$top" ls-files -v | sed -n 's/^[[:lower:]] //p')"
+  if [ -n "$tracked" ]; then
+    echo "# tracked (assume-unchanged)"
+    printf '%s\n' "$tracked"
+  fi
+  if [ -f "$exclude" ] && grep -qv -e '^#' -e '^[[:space:]]*$' "$exclude"; then
+    echo "# untracked (.git/info/exclude)"
+    grep -v -e '^#' -e '^[[:space:]]*$' "$exclude"
+  fi
+}
+
+cmd="${1:-}"
+[ $# -gt 0 ] && shift
+case "$cmd" in
+  out) [ $# -gt 0 ] || usage; tune_out "$@" ;;
+  in) [ $# -gt 0 ] || usage; tune_in "$@" ;;
+  list) tune_list ;;
+  *) usage ;;
+esac
