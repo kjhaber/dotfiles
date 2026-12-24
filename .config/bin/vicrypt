@@ -6,7 +6,8 @@
 # The plaintext lives in a private (0700) temp directory under $TMPDIR and is
 # removed on exit. When the editor is vim or nvim it runs with no swap file
 # (-n) and no shada/viminfo (-i NONE); nvim/lua/sensitive-buffer.lua also turns
-# off undo files and the system clipboard for buffers in vicrypt temp dirs.
+# off undo files for buffers in vicrypt temp dirs and clears text yanked from
+# them off the system clipboard after 30s, or when the buffer or nvim closes.
 set -o pipefail
 
 TARGET_FILE="$1"
