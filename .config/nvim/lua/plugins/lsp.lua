@@ -23,8 +23,7 @@ local M = {
         \  'coc-solargraph',
         \  'coc-tsserver',
         \  'coc-vimlsp',
-        \  'coc-yaml',
-        \  'coc-yank'
+        \  'coc-yaml'
         \ ]
         let g:coc_snippet_next = '<C-j>'
         let g:coc_snippet_prev = '<C-k>'

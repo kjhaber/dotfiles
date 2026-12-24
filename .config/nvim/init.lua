@@ -3,6 +3,9 @@
 -- Use global mise tool installs before plugins (and their language servers) start.
 require("global-tools").pin_mise()
 
+-- Keep vicrypt plaintext out of swap/undo/shada/clipboard (see bin/vicrypt).
+require("sensitive-buffer").setup()
+
 vim.cmd([[
 
 " --------------------------------------------------------------

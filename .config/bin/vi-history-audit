@@ -1,0 +1,117 @@
+#!/bin/bash
+# vi-history-audit: find (and remove) text nvim has saved to disk.
+#
+#   vi-history-audit                  list nvim history/state files
+#   vi-history-audit PATTERN          also count entries containing PATTERN
+#   vi-history-audit -s               same, reading PATTERN from a hidden prompt
+#   vi-history-audit --purge PATTERN  remove what contains PATTERN
+#   vi-history-audit --purge -s       same, with a hidden prompt
+#
+# PATTERN is a fixed string, never printed. Prefer -s for secrets so they
+# don't land in shell history.
+#
+# Looks at (under ${XDG_STATE_HOME:-~/.local/state}/nvim):
+#   shada/*         registers, search/command history, marks. For ShaDa
+#                   files the count is entries; --purge drops just those
+#                   entries. Stale shada.tmp.* files that match are deleted.
+#   swap/ undo/ backup/ view/
+#                   count is matching lines; --purge deletes matching files
+#                   (skipping swap files an editor still has open).
+# plus coc-yank's history (~/.config/coc/extensions/coc-yank-data/yank),
+# deleted by --purge if it matches.
+#
+# Running nvim sessions merge their history into shada when they exit, so
+# close them before purging.
+set -euo pipefail
+
+usage() {
+  { echo 'Usage:'; sed -n '4,8s/^#  //p' "$0"; } >&2
+  exit 2
+}
+
+purge=0 prompt=0 pattern=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --purge|-p) purge=1 ;;
+    -s) prompt=1 ;;
+    -h|--help) usage ;;
+    -*) usage ;;
+    *) [ -z "$pattern" ] || usage; pattern="$1" ;;
+  esac
+  shift
+done
+
+if [ "$prompt" -eq 1 ]; then
+  read -r -s -p "Pattern: " pattern
+  echo >&2
+fi
+if [ "$purge" -eq 1 ] && [ -z "$pattern" ]; then
+  usage
+fi
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/nvim"
+yank="${XDG_CONFIG_HOME:-$HOME/.config}/coc/extensions/coc-yank-data/yank"
+export VI_AUDIT_PATTERN="$pattern"
+umask 077
+
+# count_lines <file>: lines containing the pattern (fed on stdin, not argv).
+count_lines() {
+  grep -a -c -F -f <(printf '%s\n' "$VI_AUDIT_PATTERN") -- "$1" || true
+}
+
+shada_filter() { nvim --headless -l "$script_dir/lib/shada-filter.lua" "$1" "$2"; }
+
+in_use() {
+  command -v lsof > /dev/null 2>&1 && [ -n "$(lsof -t -- "$1" 2> /dev/null)" ]
+}
+
+files=()
+for f in "$state"/shada/* "$state"/swap/* "$state"/undo/* "$state"/backup/* "$state"/view/* "$yank"; do
+  [ -f "$f" ] && files+=("$f")
+done
+
+if [ "${#files[@]}" -eq 0 ]; then
+  echo "No nvim history files found under $state"
+  exit 0
+fi
+
+if [ "$purge" -eq 1 ]; then
+  echo "Note: running nvim sessions rewrite shada on exit; close them first."
+fi
+
+printf '%7s  %8s  %s\n' "MATCHES" "SIZE" "FILE"
+for f in "${files[@]}"; do
+  note=""
+  case "$f" in
+    */shada/*.tmp.*) kind=stale-shada; note="stale shada temp file, safe to delete" ;;
+    */shada/*) kind=shada ;;
+    */swap/*) kind=swap ;;
+    "$yank") kind=other; note="coc-yank history" ;;
+    *) kind=other ;;
+  esac
+
+  count="-"
+  if [ -n "$pattern" ]; then
+    if [ "$kind" = shada ]; then
+      count="$(shada_filter count "$f")"
+    else
+      count="$(count_lines "$f")"
+    fi
+  fi
+
+  if [ "$purge" -eq 1 ] && [ "$count" != "-" ] && [ "$count" -gt 0 ]; then
+    if [ "$kind" = shada ]; then
+      shada_filter purge "$f" > /dev/null
+      note="purged $count entries"
+    elif [ "$kind" = swap ] && in_use "$f"; then
+      note="in use by a running editor; not deleted"
+    else
+      rm -f -- "$f"
+      note="deleted"
+    fi
+  fi
+
+  size="$(du -h "$f" 2> /dev/null | cut -f1 | tr -d ' ' || true)"
+  printf '%7s  %8s  %s%s\n' "$count" "${size:-gone}" "$f" "${note:+  ($note)}"
+done
