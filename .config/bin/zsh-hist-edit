@@ -1,0 +1,46 @@
+#!/bin/bash
+# zsh-hist-edit: review and edit zsh history in your editor.
+#
+#   zsh-hist-edit [file]
+#
+# Edits [file], else $HISTFILE (if exported), else ~/.zsh-histfile. Opens a
+# private temp copy in $VISUAL, $EDITOR or vi, then writes it back in place.
+# Commands other shells append while you edit (inc_append_history /
+# share_history) are kept after your edited content. If the editor exits
+# non-zero or nothing changed, the file is left alone.
+#
+# Open shells keep their in-memory history: run `exec zsh` in them to reload.
+set -euo pipefail
+
+hist="${1:-${HISTFILE:-$HOME/.zsh-histfile}}"
+if [ ! -f "$hist" ]; then
+  echo "zsh-hist-edit: history file not found: $hist" >&2
+  exit 1
+fi
+
+umask 077
+tmp="$(mktemp "${TMPDIR:-/tmp}/zsh-hist-edit.XXXXXX")"
+trap 'rm -f "$tmp"' EXIT
+
+cp "$hist" "$tmp"
+size="$(wc -c < "$hist" | tr -d ' ')"
+
+read -ra editor <<< "${VISUAL:-${EDITOR:-vi}}"
+if ! "${editor[@]}" "$tmp"; then
+  echo "zsh-hist-edit: editor failed; $hist not changed" >&2
+  exit 1
+fi
+
+# Bytes appended to the real file by other shells while we were editing.
+appended="$(mktemp "${TMPDIR:-/tmp}/zsh-hist-edit.XXXXXX")"
+trap 'rm -f "$tmp" "$appended"' EXIT
+tail -c +"$((size + 1))" "$hist" > "$appended"
+
+if [ ! -s "$appended" ] && cmp -s "$tmp" "$hist"; then
+  echo "zsh-hist-edit: no changes"
+  exit 0
+fi
+
+# Overwrite in place (not mv) so the file keeps its inode and permissions.
+cat "$tmp" "$appended" > "$hist"
+echo "zsh-hist-edit: updated $hist; run 'exec zsh' in open shells to reload"
