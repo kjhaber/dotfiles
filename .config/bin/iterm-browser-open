@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# iterm-browser-open <url-or-file>
+#
+# Open a URL (or local file, as a file:// URL) in an iTerm2 Web Browser
+# profile, in a new split pane to the right of the current iTerm2 session.
+#
+# Requires: the iTerm2 Browser Plugin, a profile whose Profile Type is
+# "Web Browser" (named "Browser", or set ITERM_BROWSER_PROFILE), the Python
+# API enabled (Settings > General > Magic), and uv on PATH.
+#
+# Inside tmux, ITERM_SESSION_ID may be stale, so the focused session is split.
+# Exits 1 on failure (e.g. not running in iTerm2) so callers can fall back.
+
+set -euo pipefail
+
+usage() { echo "usage: iterm-browser-open <url-or-file>" >&2; exit 2; }
+[ $# -eq 1 ] || usage
+
+target="$1"
+profile="${ITERM_BROWSER_PROFILE:-Browser}"
+helper="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib/iterm-browser-open.py"
+
+if [ "${LC_TERMINAL:-}" != "iTerm2" ] && [ -z "${ITERM_SESSION_ID:-}" ]; then
+  echo "iterm-browser-open: not running in iTerm2" >&2
+  exit 1
+fi
+
+if [[ "$target" =~ ^[A-Za-z][A-Za-z0-9+.-]*: ]]; then
+  url="$target"
+elif [ -e "$target" ]; then
+  dir="$(cd "$(dirname "$target")" && pwd -P)"
+  abs="$dir/$(basename "$target")"
+  url="file://$(printf '%s' "$abs" | sed 's/%/%25/g; s/ /%20/g')"
+else
+  echo "iterm-browser-open: no such file or URL: $target" >&2
+  exit 1
+fi
+
+session_id=""
+if [ -z "${TMUX:-}" ]; then
+  session_id="${ITERM_SESSION_ID:-}"
+  session_id="${session_id#*:}"
+fi
+
+exec uv run --quiet --no-project --with iterm2 python3 "$helper" "$url" "$profile" "$session_id"

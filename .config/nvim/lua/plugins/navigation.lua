@@ -224,6 +224,8 @@ local M = {
   {
     "weirongxu/plantuml-previewer.vim",
     init = function()
+      -- :PlantumlOpenInternal opens the preview in iTerm2's browser, split right
+      require("plantuml-internal").setup()
       -- vim.g['plantuml_previewer#plantuml_jar_path'] =
       --       \ trim(system('plantuml --jarpath'))
     end
