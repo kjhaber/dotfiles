@@ -16,6 +16,12 @@ b
   b+ -- change bullet character to +
   b. -- change bullet character to ..
 c
+  cc -- copy checklist to short file (Grocery.md -> GroceryShort.md)
+  c> -- open short checklist in a vertical split
+  co -- jump to next unchecked checkbox
+  cO -- jump to previous unchecked checkbox
+  cx -- jump to next checked checkbox
+  cX -- jump to previous checked checkbox
   cu -- open code url window
 d
   dn -- Date Normalize: change date under cursor to YYYY-MM-DD format
