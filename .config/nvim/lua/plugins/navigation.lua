@@ -230,6 +230,23 @@ local M = {
       --       \ trim(system('plantuml --jarpath'))
     end
   },
+
+  -- Live markdown preview in browser
+  {
+    "iamcco/markdown-preview.nvim",
+    -- Not lazy: init.lua's `syntax enable` sets the filetype of files opened on
+    -- the command line before lazy.nvim is set up, so an `ft` trigger never fires
+    -- and :MarkdownPreview (a buffer-local command) is never defined.
+    lazy = false,
+    build = "cd app && npx --yes yarn install",
+    init = function()
+      -- vimwiki pages use markdown syntax (see vimwiki.lua) but filetype=vimwiki
+      vim.g.mkdp_filetypes = { "markdown", "vimwiki" }
+      -- :MarkdownPreviewInternal opens the preview in iTerm2's browser, split right;
+      -- :MarkdownPreview still uses the default browser
+      require("markdown-preview-internal").setup()
+    end,
+  },
 }
 
 -- VS Code-specific Navigation mappings (outside of plugin specs)
