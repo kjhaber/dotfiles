@@ -1,36 +1,39 @@
 {
-  "sort": "tags,priority,updated,alpha",
-  "worktree": {
-    "claim": "1h",
-    "branch_template": "{{.Slug}}-{{.ID}}"
+  "agent": {
+    "commit_template": "{{.FirstLine}}",
+    "default": "tmux-claude",
+    "default_launch": "tmux-claude",
+    "delay": "10s",
+    "poll": "60s"
   },
+  "default_project": "inbox",
   "runners": {
-    "cursor": {
-      "cmd": "cursor agent --print --output-format stream-json --trust --approve-mcps \"{{.Prompt}}\""
-    },
     "claude": {
       "cmd": "claude --print --verbose --output-format stream-json --dangerously-skip-permissions \"{{.Prompt}}\""
+    },
+    "cursor-ide": {
+      "cmd": "open -na \"Cursor\" --args {{.Worktree}}"
     },
     "cursor-verbose": {
       "cmd": "cursor agent --print --output-format stream-json --stream-partial-output --trust --approve-mcps \"{{.Prompt}}\""
     },
     "tmux-claude": {
-      "cmd": "__wn-tmux-claude {{.Worktree}} {{.ItemID}}",
+      "cmd": "start-wn-tmux-claude {{.Worktree}} {{.ItemID}}",
       "leave_worktree": true
     },
+    "tmux-cursor": {
+      "cmd": "__wn-tmux-cursor {{.Worktree}} {{.ItemID}}"
+    },
     "tmux-worktree": {
-      "cmd": "tmux new-window -n \"{{.ItemID}}\" -c {{.Worktree}}",
-      "leave_worktree": true
+      "cmd": "tmux new-window -n \"{{.ItemID}}\" -c {{.Worktree}}"
     }
   },
-  "agent": {
-    "default": "cursor",
-    "default_launch": "tmux-claude",
-    "delay": "10s",
-    "poll": "60s",
-    "commit_template": "{{.FirstLine}}"
-  },
+  "sort": "tags,priority,updated,alpha",
   "views": {
     "agent": "--tag agentic"
+  },
+  "worktree": {
+    "branch_template": "{{.Slug}}-{{.ID}}",
+    "claim": "24h"
   }
 }
